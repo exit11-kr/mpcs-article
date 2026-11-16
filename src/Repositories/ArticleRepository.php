@@ -7,6 +7,7 @@ use Mpcs\Core\Facades\Core;
 use Mpcs\Bootstrap5\Facades\Bootstrap5;
 use Mpcs\Article\Models\Article as Model;
 use Mpcs\Article\Models\ArticleFile;
+use Mpcs\Article\Article;
 use Illuminate\Support\Facades\DB;
 use Mpcs\Core\Traits\RepositoryTrait;
 use Illuminate\Support\Carbon;
@@ -71,8 +72,8 @@ class ArticleRepository implements ArticleRepositoryInterface
             $this->model->released_at = $this->request['released_at'];
             $this->model->user_id = Core::user()->id;
 
-            /* 이미지 Base64 방식 저장 */
-            $requestImage = $this->request['thumbnail'] ?? null;
+            /* 이미지 Base64 방식 저장 - 썸네일 사용 설정(use_thumbnail)이 켜진 경우만 */
+            $requestImage = Article::useThumbnail() ? ($this->request['thumbnail'] ?? null) : null;
             if ($requestImage) {
                 if (!empty($requestImage)) {
                     if (substr($requestImage, 0, 10) === "data:image") {
@@ -150,8 +151,8 @@ class ArticleRepository implements ArticleRepositoryInterface
             $model->released_at = $this->request['released_at'];
             $model->user_id = Core::user()->id;
 
-            /* 이미지 Base64 방식 저장 */
-            $requestImage = $this->request['thumbnail'] ?? $model->thumbnail;
+            /* 이미지 Base64 방식 저장 - 썸네일 사용 설정(use_thumbnail)이 켜진 경우만, 꺼져 있으면 기존 값 유지 */
+            $requestImage = Article::useThumbnail() ? ($this->request['thumbnail'] ?? $model->thumbnail) : null;
             if ($requestImage) {
                 if (substr($requestImage, 0, 10) === "data:image") {
                     $base64ToFile = Bootstrap5::base64ToFile($requestImage, $model->upload_disk, $model->image_root_dir);

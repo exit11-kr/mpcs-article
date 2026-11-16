@@ -4,6 +4,7 @@ namespace Mpcs\Article\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Mpcs\Core\Traits\ModelTrait;
+use Mpcs\Core\Facades\Core;
 use Illuminate\Support\Facades\Storage;
 use Mpcs\Bootstrap5\Facades\Bootstrap5;
 use Mpcs\Bootstrap5\Traits\ResponsiveImageTrait;
@@ -120,6 +121,11 @@ class ArticleFile extends Model
      */
     public function getFileUrlAttribute()
     {
+        // 설정(mpcsarticle.file.use_download_route)이 켜진 앱은 다운로드 라우트로 제공(첨부 폴더 직접 접근 차단 대응)
+        if (config('mpcsarticle.file.use_download_route') && $this->id) {
+            return route(Core::getRouteNamePrefix('api') . 'article_files.download', $this->id);
+        }
+
         return $this->upload_disk->url($this->dir_path . "/" . $this->name);
     }
 

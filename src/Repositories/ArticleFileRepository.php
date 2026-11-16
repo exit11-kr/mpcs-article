@@ -6,6 +6,7 @@ use Mpcs\Core\Facades\Core;
 use Mpcs\Bootstrap5\Facades\Bootstrap5;
 
 use Mpcs\Article\Models\ArticleFile as Model;
+use Mpcs\Core\Support\SvgSanitizer;
 use Mpcs\Core\Traits\RepositoryTrait;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -45,13 +46,28 @@ class ArticleFileRepository implements ArticleFileRepositoryInterface
         try {
             $articleFile = $this->request['upload_file'] ?? null;
             if (is_file($articleFile)) {
-                $filename = round(microtime(true) * 1000) . "_" . Str::random(10) . "." . $articleFile->clientExtension();
+                // 업로드 검증 설정이 있는 앱은 저장 확장자·MIME을 서버 판별 기준으로
+                $useServerType = (bool) config('mpcsarticle.file.upload_rules');
+                $extension = $useServerType ? $articleFile->extension() : $articleFile->clientExtension();
+
+                // SVG 정화를 제공하는 mpcs-core에서만 SVG는 악성 스크립트를 제거한 내용으로 저장
+                $isSvg = $useServerType && class_exists(SvgSanitizer::class) && SvgSanitizer::isSvgUpload($articleFile);
+                $svg = $isSvg ? SvgSanitizer::sanitize($articleFile->get()) : null;
+                if ($isSvg && $svg === null) {
+                    abort(422);
+                }
+
+                $filename = round(microtime(true) * 1000) . "_" . Str::random(10) . "." . $extension;
                 $this->model->original_name = $articleFile->getClientOriginalName();
                 $this->model->name = $filename;
-                $this->model->size = $articleFile->getSize();
-                $this->model->mime = $articleFile->getClientMimeType();
+                $this->model->size = $svg !== null ? strlen($svg) : $articleFile->getSize();
+                $this->model->mime = $useServerType ? $articleFile->getMimeType() : $articleFile->getClientMimeType();
                 $this->model->save();
-                $this->model->upload_disk->putFileAs($this->model->dir_path, $articleFile, $filename, 'public');
+                if ($svg !== null) {
+                    $this->model->upload_disk->put($this->model->dir_path . '/' . $filename, $svg, 'public');
+                } else {
+                    $this->model->upload_disk->putFileAs($this->model->dir_path, $articleFile, $filename, 'public');
+                }
 
                 // 첨부파일이 이미지파일일 경우 썸네일 형성
                 if (getimagesize($articleFile)) {
