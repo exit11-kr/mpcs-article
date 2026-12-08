@@ -20,6 +20,7 @@ class Article extends JsonResource
     {
         return [
             'id' => $this->id,
+            'article_category_id' => $this->article_category_id,
             'title' => $this->title,
             'slug' => $this->slug,
             'summary' => $this->summary,
@@ -35,6 +36,13 @@ class Article extends JsonResource
             'status_released' => $this->status_released,
             'is_header_notice' => $this->is_header_notice,
             'view_count' => number_format($this->view_count),
+            'article_categories' => $this->whenLoaded('articleCategory', function () {
+                return $this->articleCategory ? [[
+                    'id' => $this->articleCategory->id,
+                    'name' => $this->articleCategory->name,
+                    'nested_str' => $this->articleCategory->nested_str,
+                ]] : [];
+            }),
             'user' => $this->whenLoaded('user', function () {
                 return $this->user;
             }),
