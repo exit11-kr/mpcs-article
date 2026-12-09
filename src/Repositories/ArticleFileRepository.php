@@ -107,11 +107,35 @@ class ArticleFileRepository implements ArticleFileRepositoryInterface
      * @param  mixed $model
      * @return void
      */
-    public function download($model)
+    public function download($model, bool $inline = false, ?string $size = null)
     {
         $disk = $model->uploadDisk;
 
         if ($disk->exists($model->file_path)) {
+            // 받는 파일 이름은 업로드 원본 이름(없으면 저장 이름)
+            $fileName = $model->original_name ?: $model->name;
+
+            // 이미지 보기(썸네일·확대·미리보기): 내려받지 않고 화면에 표시, 다운로드 횟수 제외
+            if ($inline && $model->is_image_type) {
+                $path = $model->file_path;
+                // 크기 이름은 썸네일 생성 설정(mpcsui.thumbnail)의 키만 허용
+                if ($size !== null && array_key_exists($size, (array) config('mpcsui.thumbnail', []))) {
+                    $sizedPath = $model->dir_path . '/thumbnails/' . $size . '_' . $model->name;
+                    if ($disk->exists($sizedPath)) {
+                        $path = $sizedPath;
+                    }
+                }
+
+                return $disk->response($path, $fileName, [
+                    'Content-Type' => $model->mime,
+                    'X-Content-Type-Options' => 'nosniff',
+                    // SVG 등 이미지 안의 스크립트가 실행되지 않도록 제한
+                    'Content-Security-Policy' => "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
+                    // 로그인 사용자 브라우저에만 1시간 캐시(공유 캐시 저장 안 함)
+                    'Cache-Control' => 'private, max-age=3600',
+                ], 'inline');
+            }
+
             $model->download_count = $model->download_count + 1;
             $model->save();
 
@@ -119,7 +143,7 @@ class ArticleFileRepository implements ArticleFileRepositoryInterface
                 'Content-Type' => $model->mime,
             ];
 
-            return $disk->download($model->file_path, $model->caption, $headers);
+            return $disk->download($model->file_path, $fileName, $headers);
         }
 
         abort(404, Core::trans('errors.message.not_found_resource'));

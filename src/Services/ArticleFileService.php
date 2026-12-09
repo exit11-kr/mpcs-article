@@ -112,8 +112,8 @@ class ArticleFileService
      * @param  mixed $model
      * @return void
      */
-    public function download($model)
+    public function download($model, bool $inline = false, ?string $size = null)
     {
-        return $this->repository->download($model);
+        return $this->repository->download($model, $inline, $size);
     }
 }

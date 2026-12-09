@@ -12,7 +12,13 @@ use Illuminate\Support\Str;
 
 class ArticleFile extends Model
 {
-    use ModelTrait, ResponsiveImageTrait;
+    use ModelTrait, ResponsiveImageTrait {
+        ResponsiveImageTrait::getImageFileUrlAttribute as responsiveImageFileUrl;
+        ResponsiveImageTrait::getThumbImageUrlAttribute as responsiveThumbImageUrl;
+        ResponsiveImageTrait::getSmallImageUrlAttribute as responsiveSmallImageUrl;
+        ResponsiveImageTrait::getMediumImageUrlAttribute as responsiveMediumImageUrl;
+        ResponsiveImageTrait::getLargeImageUrlAttribute as responsiveLargeImageUrl;
+    }
 
     protected $table = 'article_files';
     protected $guarded = ['id'];
@@ -122,11 +128,59 @@ class ArticleFile extends Model
     public function getFileUrlAttribute()
     {
         // 설정(mpcsarticle.file.use_download_route)이 켜진 앱은 다운로드 라우트로 제공(첨부 폴더 직접 접근 차단 대응)
-        if (config('mpcsarticle.file.use_download_route') && $this->id) {
-            return route(Core::getRouteNamePrefix('api') . 'article_files.download', $this->id);
+        if ($this->useDownloadRoute()) {
+            // 이미지는 미리보기(화면 표시), 그 외는 내려받기
+            return $this->is_image_type ? $this->viewRouteUrl() : $this->downloadRouteUrl();
         }
 
         return $this->upload_disk->url($this->dir_path . "/" . $this->name);
+    }
+
+    /**
+     * 다운로드 라우트 사용 여부(첨부 폴더 직접 접근 차단 앱)
+     */
+    protected function useDownloadRoute(): bool
+    {
+        return config('mpcsarticle.file.use_download_route') && $this->id;
+    }
+
+    protected function downloadRouteUrl(array $query = []): string
+    {
+        return route(Core::getRouteNamePrefix('api') . 'article_files.download', ['article_file' => $this->id] + $query);
+    }
+
+    /**
+     * 이미지 화면 표시 주소(내려받지 않음), size: thumb·small·medium·large
+     */
+    protected function viewRouteUrl(?string $size = null): string
+    {
+        return $this->downloadRouteUrl(array_filter(['inline' => 1, 'size' => $size]));
+    }
+
+    // 다운로드 라우트 사용 시 이미지·썸네일 주소도 라우트로 제공(첨부 폴더 직접 주소는 웹서버에서 403)
+    public function getImageFileUrlAttribute()
+    {
+        return $this->useDownloadRoute() && $this->is_image_type ? $this->viewRouteUrl() : $this->responsiveImageFileUrl();
+    }
+
+    public function getThumbImageUrlAttribute()
+    {
+        return $this->useDownloadRoute() && $this->is_image_type ? $this->viewRouteUrl('thumb') : $this->responsiveThumbImageUrl();
+    }
+
+    public function getSmallImageUrlAttribute()
+    {
+        return $this->useDownloadRoute() && $this->is_image_type ? $this->viewRouteUrl('small') : $this->responsiveSmallImageUrl();
+    }
+
+    public function getMediumImageUrlAttribute()
+    {
+        return $this->useDownloadRoute() && $this->is_image_type ? $this->viewRouteUrl('medium') : $this->responsiveMediumImageUrl();
+    }
+
+    public function getLargeImageUrlAttribute()
+    {
+        return $this->useDownloadRoute() && $this->is_image_type ? $this->viewRouteUrl('large') : $this->responsiveLargeImageUrl();
     }
 
     /**

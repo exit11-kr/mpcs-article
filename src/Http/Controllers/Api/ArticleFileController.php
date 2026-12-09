@@ -104,6 +104,11 @@ class ArticleFileController extends Controller
      */
     public function download(Model $article_file)
     {
-        return $this->service->download($article_file);
+        // inline=1: 이미지를 내려받지 않고 화면에 표시, size: 썸네일 크기(thumb·small·medium·large)
+        return $this->service->download(
+            $article_file,
+            request()->boolean('inline'),
+            request()->query('size'),
+        );
     }
 }
